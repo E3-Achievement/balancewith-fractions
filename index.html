@@ -138,6 +138,7 @@ body{background:#efeaf5}
 .bd .gstate{font-weight:700} .bd .gstate.ok{color:var(--good)} .bd .gstate.over{color:var(--bad)}
 .bd .eqrow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
 .bd .eqline{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:center}
+.bd .eqg{display:inline-flex;flex-direction:column;align-items:center;gap:4px;color:var(--purple);font-size:calc(var(--fs) * 1.2)}
 .bd .eqs{font-weight:700;font-size:calc(var(--fs) * 2);color:var(--purple)}
 .bd .qcoin{display:inline-flex;align-items:center;gap:10px}
 .bd .qcoin img{height:calc(var(--btnPic) * 1.5 * var(--rel,1));width:auto}
@@ -243,7 +244,6 @@ body{background:#efeaf5}
   var FNAME = {2:['half', 'halves'], 3:['third', 'thirds'], 4:['fourth', 'fourths'], 5:['fifth', 'fifths'], 10:['tenth', 'tenths'], 20:['twentieth', 'twentieths'], 100:['hundredth', 'hundredths']};
   function fracSay(n, d){
     var nm = FNAME[d];
-    if (n === d) return 'one whole';
     if (!nm) return n + ' out of ' + d;
     return n === 1 ? 'one ' + nm[0] : n + ' ' + nm[1];
   }
@@ -682,12 +682,11 @@ body{background:#efeaf5}
   }
   function setShort(set){ return groups(set).map(function(g){ return g.n + ' × ' + byId[g.id].label; }).join(' + '); }
   function simp(c){ if (c === 100) return '1'; if (c === 50) return '1/2'; if (c % 25 === 0) return (c / 25) + '/4'; if (c % 10 === 0) return (c / 10) + '/10'; return c + '/100'; }
-  function fv(s){ if (s === '1') return 1; var p = s.split('/'); return +p[0] / +p[1]; }
-  function fracTxt(s){ return s === '1' ? '1 whole' : s; }
-  function ofDollar(s){ return s === '1' ? 'one whole dollar' : s + ' of a dollar'; }
-  function coinFrac(id, k){ return id === 'c5' ? simp(k * 5) : (k === DEN[id] ? '1' : k + '/' + DEN[id]); }
+  function isWhole(s){ var p = String(s).split('/'); return p[0] === p[1]; }
+  function fracTxt(s){ return s; }
+  function ofDollar(s){ return s + ' of a dollar' + (isWhole(s) ? ', one whole dollar' : ''); }
+  function coinFrac(id, k){ return k + '/' + DEN[id]; }
   function fracEl(s){
-    if (s === '1') return h('span', {class:'frac whole'}, '1 whole');
     var p = s.split('/');
     return h('span', {class:'frac'}, h('span', {class:'fn', 'aria-hidden':'true'}, p[0]), h('span', {class:'fd', 'aria-hidden':'true'}, p[1]), h('span', {class:'bd-sr'}, fracSay(+p[0], +p[1])));
   }
@@ -714,8 +713,8 @@ body{background:#efeaf5}
     if (q.k === 'count') return 'How many ' + plural(q.coin, 2) + ' make ' + (q.total === 100 ? 'one dollar' : 'half a dollar') + '?';
     if (q.k === 'fraction') return 'What part of a dollar is this?';
     if (q.k === 'percent') return 'What percent of a dollar is this?';
-    if (q.k === 'match') return h('span', null, 'Which coins make ', q.frac === '1' ? 'one whole dollar' : h('span', null, fracEl(q.frac), ' of a dollar'), '?');
-    return h('span', null, 'Make ', q.frac === '1' ? 'one whole dollar' : h('span', null, fracEl(q.frac), ' of a dollar'), '.');
+    if (q.k === 'match') return h('span', null, 'Which coins make ', fracEl(q.frac), ' of a dollar?');
+    return h('span', null, 'Make ', fracEl(q.frac), ' of a dollar.');
   }
   function qText(q){
     if (q.k === 'match') return 'Which coins make ' + ofDollar(q.frac) + '?';
@@ -736,7 +735,7 @@ body{background:#efeaf5}
   }
   function choiceSay(q, v){
     if (q.k === 'percent') return v + '%';
-    if (q.k === 'fraction') return v === '1' ? 'one whole dollar' : v;
+    if (q.k === 'fraction') return v;
     if (q.k === 'match') return LET[v] + ': ' + setWords(q.groups[v]);
     return String(v);
   }
@@ -749,12 +748,10 @@ body{background:#efeaf5}
     }
     if (q.k === 'fraction') {
       var d = DEN[q.coin], s = q.n + ' ' + plural(q.coin, q.n) + ' out of ' + d + '. That is ' + ofDollar(q.ans) + ', ' + cash(t) + '.';
-      if (q.coin === 'c5') s = q.n + ' ' + plural(q.coin, q.n) + ' is ' + cash(t) + '. That is ' + ofDollar(q.ans) + '.';
-      if (t === 50 && q.ans !== '1/2') s += ' That is the same as 1/2, half a dollar.';
       return s;
     }
     if (q.k === 'percent') return q.n + ' ' + plural(q.coin, q.n) + ' is ' + t + ' cents. ' + t + ' cents out of 100 is ' + t + '% of a dollar' + (CFG.pFraction ? ', or ' + ofDollar(coinFrac(q.coin, q.n)) : '') + '.';
-    if (q.k === 'match') return setWords(q.groups[q.ans]) + ' make ' + cash(t) + '. That is ' + ofDollar(q.frac) + '.';
+    if (q.k === 'match') return setWords(q.groups[q.ans]) + (q.groups[q.ans].length === 1 ? ' makes ' : ' make ') + cash(t) + '. That is ' + ofDollar(q.frac) + '.';
     return 'You made ' + cash(t) + ' with ' + setWords(q.tray) + '. That is ' + ofDollar(q.frac) + '.';
   }
   function whyWrong(q, v){
@@ -764,8 +761,7 @@ body{background:#efeaf5}
     }
     if (q.k === 'fraction') {
       var d = DEN[q.coin], nm = plural(q.coin, 2);
-      if (q.coin === 'c5') return 'Not quite. 2 nickels make a dime, and a dime is 1/10. 5 nickels make a quarter, 1/4. Count the bright nickels.';
-      var vd = v === '1' ? 1 : +v.split('/')[1];
+      var vd = +v.split('/')[1];
       if (vd !== d) return 'Not quite. Look at the whole dollar. It is ' + d + ' ' + nm + ', so the bottom number is ' + d + '.';
       return 'Not quite. The bottom number is ' + d + '. Count the bright ' + nm + ' for the top number.';
     }
@@ -773,7 +769,7 @@ body{background:#efeaf5}
       if (v === q.n) return 'Not quite. ' + v + ' is how many coins. Count the cents instead.';
       return 'Not quite. Count the cents in the bright coins. Percent means cents out of 100.';
     }
-    if (q.k === 'match') return 'Not quite. Group ' + LET[v] + ' makes ' + cash(setSum(q.groups[v])) + '. ' + (q.frac === '1' ? 'One whole dollar' : q.frac + ' of a dollar') + ' is ' + cash(q.total) + '.';
+    if (q.k === 'match') { var bd = q.frac.split('/'); return 'Not quite. Group ' + LET[v] + ' is ' + setWords(q.groups[v]) + '. The bottom number is ' + bd[1] + ', so use ' + plural(q.coin, 2) + '. The top number is ' + bd[0] + ', so you need ' + q.n + ' ' + plural(q.coin, q.n) + '.'; }
     return 'Not quite.';
   }
 
@@ -798,7 +794,7 @@ body{background:#efeaf5}
       if (q.done) vis.appendChild(h('div', {class:'gbig'}, q.n + ' ' + plural(q.coin, q.n) + ' = ', q.k === 'fraction' ? fracEl(q.ans) : q.ans + '%', ' = ' + cash(q.total)));
     } else if (q.k === 'fill') {
       var have = setSum(q.tray), diff = q.total - have;
-      vis.appendChild(h('div', {class:'gbig'}, 'You have ' + cash(have), have > 0 && have <= 100 && have % 5 === 0 ? h('span', null, ' = ', fracEl(simp(have)), have === 100 ? '' : ' of a dollar') : null));
+      vis.appendChild(h('div', {class:'gbig'}, 'You have ' + cash(have), have > 0 && have <= 100 && have % byId[q.coin].cents === 0 ? h('span', null, ' = ', fracEl((have / byId[q.coin].cents) + '/' + DEN[q.coin]), ' of a dollar') : null));
       vis.appendChild(h('div', {class:'gstate ' + (diff === 0 ? 'ok' : diff < 0 ? 'over' : '')}, diff > 0 ? 'Still need ' + cash(diff) : diff === 0 ? '✓ Just right' : '⚠ Too much by ' + cash(-diff)));
       add(vis, sayBtn(function(){ var hv = setSum(q.tray), df = q.total - hv; return 'You have ' + cash(hv) + '. ' + (df > 0 ? 'You still need ' + cash(df) + '.' : df === 0 ? 'That is just right.' : 'That is too much by ' + cash(-df) + '.'); }, 'Hear how much you have'));
     }
@@ -898,7 +894,7 @@ body{background:#efeaf5}
       render('[data-k="next"]');
     } else {
       P.misses++;
-      var need = ofDollar(q.frac) + ' is ' + cash(q.total) + '.';
+      var need = ofDollar(q.frac) + ' is ' + q.n + ' ' + plural(q.coin, q.n) + ', ' + cash(q.total) + '.';
       P.fb = diff > 0
         ? {kind:'bad', text:'Not yet. You have ' + cash(hv) + '. ' + need + ' Add ' + cash(diff) + ' more.'}
         : {kind:'bad', text:'Too much. You have ' + cash(hv) + '. ' + need + ' Take out ' + cash(-diff) + '.'};
@@ -913,14 +909,14 @@ body{background:#efeaf5}
     if (q.k === 'fill') {
       var hv = setSum(q.tray), diff = q.total - hv;
       if (diff > 0) {
-        var need = bestCoins(diff, pcoins());
+        var need = diff % byId[q.coin].cents === 0 ? [q.coin] : bestCoins(diff, pcoins());
         if (!need.length) {
           var bi = 0; q.tray.forEach(function(id, k){ if (byId[id].cents > byId[q.tray[bi]].cents) bi = k; });
           q.glow = 'tray-' + bi;
           P.fb = {kind:'info', text:'Hint: You cannot make ' + cash(diff) + ' more with these coins. Take out the ' + byId[q.tray[bi]].label + ' and try smaller coins.'};
         } else {
           q.glow = 'add-' + need[0];
-          P.fb = {kind:'info', text:'Hint: ' + (q.hint === 0 ? ofDollar(q.frac) + ' is ' + cash(q.total) + '. ' : '') + 'You still need ' + cash(diff) + '. Try adding a ' + nmOf(need[0]).toLowerCase() + ', ' + byId[need[0]].label + '.'};
+          P.fb = {kind:'info', text:'Hint: ' + (q.hint === 0 ? 'The bottom number is ' + DEN[q.coin] + ', so use ' + plural(q.coin, 2) + '. The top number is ' + q.n + ', so you need ' + q.n + ' ' + plural(q.coin, q.n) + '. ' : '') + 'You still need ' + cash(diff) + '. Try adding a ' + nmOf(need[0]).toLowerCase() + ', ' + byId[need[0]].label + '.'};
         }
       } else if (diff < 0) {
         var idx = 0; q.tray.forEach(function(id, k){ if (byId[id].cents > byId[q.tray[idx]].cents) idx = k; });
@@ -935,9 +931,9 @@ body{background:#efeaf5}
       q.hint = 1;
       var nm = q.coin ? nmOf(q.coin).toLowerCase() : '';
       if (q.k === 'count') P.fb = {kind:'info', text:'Hint: Each ' + nm + ' is ' + cash(byId[q.coin].cents) + '. Count the ' + plural(q.coin, 2) + ' in the row.'};
-      else if (q.k === 'fraction') P.fb = {kind:'info', text:q.coin === 'c5' ? 'Hint: 2 nickels make a dime, which is 1/10 of a dollar. 5 nickels make a quarter, which is 1/4.' : 'Hint: ' + DEN[q.coin] + ' ' + plural(q.coin, 2) + ' make a dollar, so the bottom number is ' + DEN[q.coin] + '. Count the bright ' + plural(q.coin, 2) + ' for the top number.'};
+      else if (q.k === 'fraction') P.fb = {kind:'info', text:'Hint: ' + DEN[q.coin] + ' ' + plural(q.coin, 2) + ' make a dollar, so the bottom number is ' + DEN[q.coin] + '. Count the bright ' + plural(q.coin, 2) + ' for the top number.'};
       else if (q.k === 'percent') P.fb = {kind:'info', text:'Hint: Each ' + nm + ' is ' + byId[q.coin].cents + ' cents. Add up the bright coins. That number is the percent.'};
-      else P.fb = {kind:'info', text:'Hint: ' + ofDollar(q.frac) + ' is ' + cash(q.total) + '. Add up the coins in each group.'};
+      else { var mb = q.frac.split('/'); P.fb = {kind:'info', text:'Hint: The bottom number is ' + mb[1] + ', so look for ' + plural(q.coin, 2) + '. The top number is ' + mb[0] + ', so look for ' + q.n + ' ' + plural(q.coin, q.n) + '.'}; }
     } else {
       q.glow = q.ans;
       P.fb = {kind:'info', text:'Hint: Try the glowing answer.'};
@@ -950,7 +946,7 @@ body{background:#efeaf5}
     if (q.done) return;
     q.shown = true; P.shown++; P.misses++; q.done = true; q.glow = null;
     if (q.k === 'fill') {
-      q.tray = bestCoins(q.total, pcoins());
+      q.tray = rep(q.coin, q.n);
       P.fb = {kind:'info', text:'Here is one way: ' + explain(q)};
     } else {
       P.fb = {kind:'info', text:'The answer is ' + choiceSay(q, q.ans) + '. ' + explain(q)};
@@ -971,7 +967,7 @@ body{background:#efeaf5}
   function exMsg(id, k){
     if (!k) return 'No ' + plural(id, 2) + ' are bright. Tap a ' + nmOf(id).toLowerCase() + '.';
     var f = coinFrac(id, k), t = k * byId[id].cents;
-    return k + ' ' + plural(id, k) + '. That is ' + ofDollar(f) + ', ' + cash(t) + '.' + (t === 50 && f !== '1/2' ? ' That is the same as 1/2, half a dollar.' : '');
+    return k + ' ' + plural(id, k) + '. That is ' + ofDollar(f) + ', ' + cash(t) + '.';
   }
   function viewLearn(wrap, P){
     var panel = h('section', {class:'panel'},
@@ -991,15 +987,15 @@ body{background:#efeaf5}
       panel.appendChild(h('div', {class:'lcard'},
         h('div', {class:'dhead'}, billImg(), h('b', null, '= ' + d + ' ' + plural(id, d)), h('span', {class:'muted'}, 'one ' + nmOf(id).toLowerCase() + ' = ', fracEl('1/' + d)), sayBtn(fact, 'Hear about ' + plural(id, 2))),
         row,
-        h('div', {class:'lres'}, k ? [h('span', {class:'gbig'}, k + ' ' + plural(id, k) + ' = ', fracEl(coinFrac(id, k)), k === d ? '' : ' of a dollar'), h('span', {class:'amt2'}, cash(k * m.cents))]
+        h('div', {class:'lres'}, k ? [h('span', {class:'gbig'}, k + ' ' + plural(id, k) + ' = ', fracEl(coinFrac(id, k)), ' of a dollar'), h('span', {class:'amt2'}, cash(k * m.cents))]
           : h('span', {class:'muted'}, 'Tap a ' + nmOf(id).toLowerCase() + ' to start.'))));
     });
     var cs = pcoins();
     var eq = h('div', {class:'lcard'}, h('div', {class:'dhead'}, h('b', null, 'Same amount, different coins'), sayBtn(function(){
-      return 'Half a dollar is 1/2. ' + cs.filter(function(id){ return 50 % byId[id].cents === 0; }).map(function(id){ var n = 50 / byId[id].cents; return n + ' ' + plural(id, n); }).join(', or ') + '. They all make 50 cents.';
+      return '50 cents. ' + cs.filter(function(id){ return 50 % byId[id].cents === 0; }).map(function(id){ var n = 50 / byId[id].cents; return n + ' ' + plural(id, n); }).join(', or ') + '. They all make 50 cents. The numbers are different because the coins are different.';
     }, 'Hear same amount, different coins')));
-    var line = h('div', {class:'eqline'}, h('span', {class:'gbig'}, fracEl('1/2'), ' = $0.50'));
-    cs.forEach(function(id){ var n = 50 / byId[id].cents; if (n === Math.round(n)) { line.appendChild(h('span', {class:'eqs'}, '=')); line.appendChild(coinRow(rep(id, n))); } });
+    var line = h('div', {class:'eqline'}, h('span', {class:'gbig'}, '$0.50'));
+    cs.forEach(function(id){ var n = 50 / byId[id].cents; if (n === Math.round(n)) { line.appendChild(h('span', {class:'eqs'}, '=')); line.appendChild(h('span', {class:'eqg'}, coinRow(rep(id, n)), fracEl(n + '/' + DEN[id]))); } });
     eq.appendChild(line);
     panel.appendChild(eq);
     panel.appendChild(h('div', {class:'acts'},
@@ -1155,7 +1151,7 @@ body{background:#efeaf5}
   function sum(set){ return set.reduce(function(s, id){ return s + C[id]; }, 0); }
   function simp(c){ if (c === 100) return '1'; if (c === 50) return '1/2'; if (c % 25 === 0) return (c / 25) + '/4'; if (c % 10 === 0) return (c / 10) + '/10'; return c + '/100'; }
   function fv(s){ if (s === '1') return 1; var p = s.split('/'); return +p[0] / +p[1]; }
-  function fr(k, d){ return k === d ? '1' : k + '/' + d; }
+  function fr(k, d){ return k + '/' + d; }
   function targets(){ var t = [25, 50, 75, 100]; if (coins.length > 1) t = t.concat([10, 20, 30, 40, 60, 70, 80, 90]); return t; }
   var memo = {};
   function can(x, ids){
@@ -1185,18 +1181,18 @@ body{background:#efeaf5}
     while (out.length < 4 && g++ < 200) { var y = ri(lo, Math.min(hi, ans * 2 + 6)); if (out.indexOf(y) < 0) out.push(y); }
     return shuf(out);
   }
-  function fracChoices(ans, cands){
+  function fracChoices(ans, cands, d){
     var out = [ans], vals = [fv(ans)];
-    cands.forEach(function(s){ if (s && out.length < 4 && !/^0\//.test(s) && fv(s) > 0 && vals.indexOf(fv(s)) < 0) { out.push(s); vals.push(fv(s)); } });
-    var pool = ['1/4', '1/2', '3/4', '1', '1/10', '3/10', '7/10', '9/10'], g = 0;
-    while (out.length < 4 && g++ < 40) { var s = pick(pool); if (vals.indexOf(fv(s)) < 0) { out.push(s); vals.push(fv(s)); } }
+    cands.forEach(function(x){ if (x && out.length < 4 && !/^0\//.test(x) && fv(x) > 0 && fv(x) <= 1 && out.indexOf(x) < 0 && vals.indexOf(fv(x)) < 0) { out.push(x); vals.push(fv(x)); } });
+    var g = 0;
+    while (out.length < 4 && g++ < 60) { var x = ri(1, d) + '/' + d; if (out.indexOf(x) < 0 && vals.indexOf(fv(x)) < 0) { out.push(x); vals.push(fv(x)); } }
     return shuf(out);
   }
   function coinSet(){
     var id = pick(coins), k;
     if (id === 'c25') k = ri(1, 4);
     else if (id === 'c10') k = ri(1, 10);
-    else k = pick([2, 4, 5, 6, 8, 10, 12, 14, 15, 16, 18, 20]);
+    else k = ri(1, 20);
     return {id:id, k:k};
   }
   function make(kind){
@@ -1208,40 +1204,41 @@ body{background:#efeaf5}
         q.ans = cents;
         q.choices = numChoices(cents, [k, 100 - cents, cents + C[id], cents - C[id]], 1, 100);
       } else {
-        q.ans = id === 'c5' ? simp(cents) : fr(k, d);
-        var c;
-        if (id === 'c25') c = [k < 10 ? k + '/10' : null, fr(Math.min(4, k + 1), 4), fr(Math.max(1, k - 1), 4), '1/' + (k + 1)];
-        else if (id === 'c10') c = [k + '/100', fr(Math.min(10, k + 1), 10), fr(Math.max(1, k - 1), 10), k <= 4 ? k + '/4' : null, fr(Math.max(1, 10 - k), 10)];
-        else c = [k <= 10 ? fr(k, 10) : null, k + '/100', simp(Math.min(100, cents + 10)), simp(Math.max(10, cents - 10)), '1/4', '1/2'];
-        q.choices = fracChoices(q.ans, c);
+        q.ans = fr(k, d);
+        var c = [];
+        coins.forEach(function(o2){ if (o2 !== id && k <= DEN[o2]) c.push(fr(k, DEN[o2])); });
+        c.push(fr(Math.min(d, k + 1), d), fr(Math.max(1, k - 1), d), fr(Math.max(1, d - k), d));
+        if (k < d) c.push(d + '/' + k);
+        c = shuf(c.slice(0, 1)).concat(shuf(c.slice(1)));
+        q.choices = fracChoices(q.ans, c, d);
       }
     } else if (kind === 'count') {
       var cid = pick(coins), total = rand() < 0.7 ? 100 : 50, ans = total / C[cid];
       q.coin = cid; q.total = total; q.ans = ans;
       q.choices = numChoices(ans, [4, 10, 20, ans * 2, ans / 2, ans + 1, 2], 1, 40);
     } else if (kind === 'match') {
-      var t = pick(targets()), opts = [];
-      coins.forEach(function(id){ if (t % C[id] === 0 && t / C[id] <= 10) opts.push(rep(id, t / C[id])); });
-      var mx = coins.length > 1 ? mixedSet(t) : null;
-      if (mx) { opts.push(mx); opts.push(mx); }
-      if (!opts.length) opts.push(rep('c25', Math.max(1, Math.round(t / 25))));
-      var good = pick(opts);
-      t = sum(good);
-      var f = simp(t), num = f === '1' ? 1 : +f.split('/')[0], den = f === '1' ? 1 : +f.split('/')[1];
+      var mid = pick(coins), md = DEN[mid], mk = ri(1, Math.min(md, 10));
+      var good = rep(mid, mk), t = mk * C[mid];
       var bad = [];
-      coins.forEach(function(id){ bad.push(rep(id, num)); if (den > 1 && den <= 10) bad.push(rep(id, den)); });
-      targets().forEach(function(t2){ coins.forEach(function(id){ if (t2 % C[id] === 0 && t2 / C[id] <= 10) bad.push(rep(id, t2 / C[id])); }); });
-      var groups = [good], totals = [t];
-      shuf(bad.slice(0, coins.length * 2)).concat(shuf(bad.slice(coins.length * 2))).forEach(function(s){
-        var st = sum(s);
-        if (groups.length < 4 && s.length && s.length <= 10 && st <= 100 && totals.indexOf(st) < 0) { groups.push(s); totals.push(st); }
+      coins.forEach(function(o2){ if (o2 !== mid) bad.push(rep(o2, mk)); });
+      if (md <= 10 && md !== mk) bad.push(rep(mid, md));
+      bad = shuf(bad).concat(shuf([rep(mid, mk + 1), rep(mid, Math.max(1, mk - 1)), rep(mid, Math.max(1, md - mk))]));
+      var groups = [good], keys = [mid + mk];
+      bad.forEach(function(g){
+        var key = g[0] + g.length;
+        if (groups.length < 4 && g.length && g.length <= 10 && sum(g) <= 100 && sum(g) !== t && keys.indexOf(key) < 0) { groups.push(g); keys.push(key); }
       });
+      var gg = 0;
+      while (groups.length < 4 && gg++ < 40) {
+        var oc = pick(coins), on = ri(1, Math.min(10, DEN[oc])), og = rep(oc, on);
+        if (sum(og) !== t && keys.indexOf(oc + on) < 0) { groups.push(og); keys.push(oc + on); }
+      }
       groups = shuf(groups);
-      q.total = t; q.frac = f; q.groups = groups;
+      q.coin = mid; q.n = mk; q.total = t; q.frac = fr(mk, md); q.groups = groups;
       q.ans = groups.indexOf(good); q.choices = groups.map(function(g, i){ return i; });
     } else {
-      var tt = pick(targets());
-      q.total = tt; q.frac = simp(tt); q.coins = coins.slice();
+      var fc = coinSet();
+      q.coin = fc.id; q.n = fc.k; q.total = fc.k * C[fc.id]; q.frac = fr(fc.k, DEN[fc.id]); q.coins = coins.slice();
     }
     return q;
   }
